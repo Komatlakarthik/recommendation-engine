@@ -431,49 +431,39 @@ class EnsembleRankingEngine:
                 n_negative_samples * len(positive_items),
                 len(negative_pool),
             )
-            if n_negatives_needed == 0:
-                continue
-
-            negative_items = rng.choice(
-                negative_pool, size=n_negatives_needed, replace=False
-            ).tolist()
+            
+            negative_items = []
+            if n_negatives_needed > 0:
+                negative_items = rng.choice(
+                    negative_pool, size=n_negatives_needed, replace=False
+                ).tolist()
 
             # User embedding for similarity
             user_emb = retrieval_engine.user_factors[user_idx]
-
-            # --- Positive feature rows --------------------------------
-            for item_idx in positive_items:
-                item_emb = retrieval_engine.item_factors[item_idx]
-                sim = float(
-                    SvdRetrievalEngine.cosine_similarity(user_emb, item_emb.reshape(1, -1))[0]
-                )
-                feat_df = self.build_feature_matrix(
-                    candidate_items=[item_idx],
-                    similarity_scores=[sim],
-                    item_metadata=item_metadata,
-                    item_encoder=item_encoder,
-                    interaction_df=raw_df,
-                    device_type="desktop",
-                )
-                feature_rows.append(feat_df.values[0])
-                label_rows.append(1)
-
-            # --- Negative feature rows --------------------------------
-            for item_idx in negative_items:
-                item_emb = retrieval_engine.item_factors[item_idx]
-                sim = float(
-                    SvdRetrievalEngine.cosine_similarity(user_emb, item_emb.reshape(1, -1))[0]
-                )
-                feat_df = self.build_feature_matrix(
-                    candidate_items=[item_idx],
-                    similarity_scores=[sim],
-                    item_metadata=item_metadata,
-                    item_encoder=item_encoder,
-                    interaction_df=raw_df,
-                    device_type="desktop",
-                )
-                feature_rows.append(feat_df.values[0])
-                label_rows.append(0)
+            
+            candidates = positive_items + negative_items
+            labels = [1] * len(positive_items) + [0] * len(negative_items)
+            
+            if not candidates:
+                continue
+                
+            # Compute similarities in batch for this user
+            item_embs = retrieval_engine.item_factors[candidates]
+            sims = SvdRetrievalEngine.cosine_similarity(user_emb.reshape(1, -1), item_embs).squeeze().tolist()
+            if isinstance(sims, float):
+                sims = [sims]
+                
+            feat_df = self.build_feature_matrix(
+                candidate_items=candidates,
+                similarity_scores=sims,
+                item_metadata=item_metadata,
+                item_encoder=item_encoder,
+                interaction_df=raw_df,
+                device_type="desktop",
+            )
+            
+            feature_rows.append(feat_df.values)
+            label_rows.extend(labels)
 
         X = np.vstack(feature_rows).astype(np.float64)
         y = np.asarray(label_rows, dtype=np.int64)

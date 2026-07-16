@@ -182,15 +182,14 @@ def _compute_svd_rmse(
         user/item indices.
     """
     retrieval = pipeline.retrieval_engine
-    # TruncatedSVD stores components_ (Vᵀ) and we need to reconstruct U·Σ
-    # from the transformed training matrix.
-    svd = retrieval.svd  # sklearn TruncatedSVD instance
-    # U_sigma = svd.transform(training_matrix)  — stored during fit
     u_sigma = retrieval.user_factors  # shape (n_users, k)
-    vt = svd.components_               # shape (k, n_items)
+    vt = retrieval.item_factors.T     # shape (k, n_items)
 
-    user_to_idx = interaction_data.user_to_idx
-    item_to_idx = interaction_data.item_to_idx
+    # Use dicts for O(1) lookups
+    user_classes = interaction_data.user_encoder.classes_
+    item_classes = interaction_data.item_encoder.classes_
+    user_to_idx = {val: i for i, val in enumerate(user_classes)}
+    item_to_idx = {val: i for i, val in enumerate(item_classes)}
 
     predicted_list: list[float] = []
     actual_list: list[float] = []
@@ -314,30 +313,30 @@ def _print_results(
     w = 54  # inner width
 
     print()
-    print(f"{'':>2}╔{'═' * w}╗")
-    print(f"{'':>2}║{'Dual-Stage Recommendation Engine — Evaluation':^{w}}║")
-    print(f"{'':>2}╠{'═' * w}╣")
-    print(f"{'':>2}║  {'Metric':<24}│ {'Value':<25} ║")
-    print(f"{'':>2}║  {'─' * 24}│ {'─' * 25} ║")
-    print(f"{'':>2}║  {'RMSE':<24}│ {rmse:<25.4f} ║")
-    print(f"{'':>2}║  {f'Precision@{k}':<24}│ {precision:<25.4f} ║")
-    print(f"{'':>2}║  {f'Recall@{k}':<24}│ {recall:<25.4f} ║")
-    print(f"{'':>2}║  {'─' * 24}│ {'─' * 25} ║")
+    print(f"  +{'=' * w}+")
+    print(f"  |{'Dual-Stage Recommendation Engine -- Evaluation':^{w}}|")
+    print(f"  +{'=' * w}+")
+    print(f"  |  {'Metric':<24}| {'Value':<25} |")
+    print(f"  |  {'-' * 24}| {'-' * 25} |")
+    print(f"  |  {'RMSE':<24}| {rmse:<25.4f} |")
+    print(f"  |  {f'Precision@{k}':<24}| {precision:<25.4f} |")
+    print(f"  |  {f'Recall@{k}':<24}| {recall:<25.4f} |")
+    print(f"  |  {'-' * 24}| {'-' * 25} |")
     cfg_line = (
         f"Config: K={k}, Latent={config.LATENT_FACTORS}, "
         f"L2={config.L2_REGULARIZATION_LAMBDA}"
     )
-    print(f"{'':>2}║  {cfg_line:<{w - 2}} ║")
+    print(f"  |  {cfg_line:<{w - 2}} |")
     split_line = (
         f"Train/Test Split: "
         f"{int((1 - config.TEST_SIZE) * 100)}/{int(config.TEST_SIZE * 100)}"
     )
-    print(f"{'':>2}║  {split_line:<{w - 2}} ║")
+    print(f"  |  {split_line:<{w - 2}} |")
     stats_line = f"N_Users: {n_users:,}, N_Items: {n_items:,}"
-    print(f"{'':>2}║  {stats_line:<{w - 2}} ║")
+    print(f"  |  {stats_line:<{w - 2}} |")
     time_line = f"Elapsed: {elapsed_s:.1f}s"
-    print(f"{'':>2}║  {time_line:<{w - 2}} ║")
-    print(f"{'':>2}╚{'═' * w}╝")
+    print(f"  |  {time_line:<{w - 2}} |")
+    print(f"  +{'=' * w}+")
     print()
 
 
@@ -397,7 +396,7 @@ def run_evaluation() -> dict[str, float]:
 
     # 4. RMSE via SVD reconstruction
     logger.info("Computing RMSE via SVD factor reconstruction …")
-    interaction_data = build_interaction_matrix(train_df)
+    interaction_data = pipeline.interaction_data
     rmse = _compute_svd_rmse(pipeline, test_df, interaction_data)
     logger.info("RMSE = %.4f", rmse)
 

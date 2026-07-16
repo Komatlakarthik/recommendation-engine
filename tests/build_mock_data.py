@@ -273,8 +273,8 @@ def print_summary(interactions: pd.DataFrame, items: pd.DataFrame) -> None:
     dist = interactions["rating"].value_counts().sort_index()
     for rating, count in dist.items():
         pct = count / n_interactions * 100
-        bar = "█" * int(pct)
-        print(f"    {rating}★  {count:>6,}  ({pct:5.1f}%)  {bar}")
+        bar = "#" * int(pct)
+        print(f"    {rating}*  {count:>6,}  ({pct:5.1f}%)  {bar}")
     print("-" * 56)
     print("  Device breakdown:")
     for device, count in interactions["device_type"].value_counts().items():

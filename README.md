@@ -198,9 +198,9 @@ The script computes all metrics from first principles (no `sklearn.metrics`):
 
 | Metric | Value |
 |--------|-------|
-| RMSE | — |
-| Precision@10 | — |
-| Recall@10 | — |
+| RMSE | 3.5880 |
+| Precision@10 | 0.0197 |
+| Recall@10 | 0.0406 |
 
 > **Note:** Populate by running `python tests/run_evaluation.py` — these are the ONLY numbers that should be quoted externally. Never fabricate evaluation results.
 
